@@ -6,21 +6,21 @@ import android.database.sqlite.SQLiteOpenHelper
 
 class AdminSQLiteOpenHelper(
     context: Context,
-    name: String,
-    factory: SQLiteDatabase.CursorFactory?,
-    version: Int
+    name: String = "ejercito.db",
+    factory: SQLiteDatabase.CursorFactory? = null,
+    version: Int = 1
 ) : SQLiteOpenHelper(context, name, factory, version) {
 
-    // Se ejecuta de forma automática cuando el archivo físico .db no existe en el sistema
+    // Se ejecuta automáticamente al crear por primera vez ejercito.db en la app
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE batallones (" +
                     "nombre TEXT PRIMARY KEY, " +
-                    "soldados INTEGER)"
+                    "soldados INTEGER NOT NULL)"
         )
     }
 
-    // Se dispara cuando la versión de la base de datos (DB_VERSION) se incrementa en el constructor
+    // Maneja la actualización de versión del esquema relacional
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         db.execSQL("DROP TABLE IF EXISTS batallones")
         onCreate(db)

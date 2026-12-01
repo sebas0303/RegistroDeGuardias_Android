@@ -29,90 +29,120 @@ class SQLiteActivity : AppCompatActivity() {
         btnConsultar = findViewById(R.id.btnConsultarBD)
         tvConsola = findViewById(R.id.tvConsolaBD)
 
-        // Instanciamos el Helper con versión de esquema 1
+        // Instanciamos el Helper para la base de datos ejercito.db (Versión 1)
         val helper = AdminSQLiteOpenHelper(this, "ejercito.db", null, 1)
 
-        // 1. OPERACIÓN: INSERCIÓN (CREATE / UPDATE)
+        // 1. OPERACIÓN: ALTA / ACTUALIZACIÓN (insertWithOnConflict + CONFLICT_REPLACE)
         btnInsertar.setOnClickListener {
-            val db = helper.writableDatabase // Solicitamos permisos de escritura física
             val nombre = etNombre.text.toString().trim()
             val soldadosStr = etSoldados.text.toString().trim()
 
             if (nombre.isNotEmpty() && soldadosStr.isNotEmpty()) {
-                val registro = ContentValues().apply {
-                    put("nombre", nombre)
-                    put("soldados", soldadosStr.toInt())
-                }
+                val numSoldados = soldadosStr.toIntOrNull()
+                if (numSoldados != null && numSoldados >= 0) {
+                    val db = helper.writableDatabase
+                    try {
+                        val registro = ContentValues().apply {
+                            put("nombre", nombre)
+                            put("soldados", numSoldados)
+                        }
 
-                // Inserción limpia usando wrappers estructurados del framework
-                val resultado = db.insertWithOnConflict(
-                    "batallones",
-                    null,
-                    registro,
-                    SQLiteDatabase.CONFLICT_REPLACE // Si ya existe la PK, la actualiza
-                )
+                        // Requisito 2: Inserción o actualización segura en caso de conflicto de Primary Key
+                        val resultado = db.insertWithOnConflict(
+                            "batallones",
+                            null,
+                            registro,
+                            SQLiteDatabase.CONFLICT_REPLACE
+                        )
 
-                if (resultado != -1L) {
-                    Toast.makeText(this, "Tropa registrada en el censo real", Toast.LENGTH_SHORT).show()
-                    etNombre.text.clear()
-                    etSoldados.text.clear()
-                    btnConsultar.performClick() // Refrescamos consola automáticamente
+                        if (resultado != -1L) {
+                            Toast.makeText(this, "Tropa registrada en el censo real (ejercito.db)", Toast.LENGTH_SHORT).show()
+                            etNombre.text.clear()
+                            etSoldados.text.clear()
+                            btnConsultar.performClick() // Refresco automático de la consola
+                        } else {
+                            Toast.makeText(this, "Error de escritura en la base de datos", Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (e: Exception) {
+                        Toast.makeText(this, "Error al insertar batallón: ${e.message}", Toast.LENGTH_SHORT).show()
+                    } finally {
+                        // Requisito 3: Gestión defensiva de recursos (db.close())
+                        db.close()
+                    }
                 } else {
-                    Toast.makeText(this, "Error de escritura en el registro", Toast.LENGTH_SHORT).show()
+                    etSoldados.error = "Ingresa un número entero válido de efectivos"
+                    Toast.makeText(this, "Error: Número de efectivos inválido", Toast.LENGTH_SHORT).show()
                 }
             } else {
-                Toast.makeText(this, "Por favor, completa ambos campos tácticos", Toast.LENGTH_SHORT).show()
+                val msjError = "Por favor, completa el nombre del batallón y número de efectivos"
+                if (nombre.isEmpty()) etNombre.error = "Especifica el nombre del batallón"
+                if (soldadosStr.isEmpty()) etSoldados.error = "Especifica la cantidad de efectivos"
+                Toast.makeText(this, "Error: $msjError", Toast.LENGTH_SHORT).show()
             }
-            db.close() // Cerramos la conexión para evitar fugas de memoria
         }
 
-        // 2. OPERACIÓN: ELIMINACIÓN (DELETE)
+        // 2. OPERACIÓN: BAJA (delete parametrizado contra SQL Injection)
         btnEliminar.setOnClickListener {
-            val db = helper.writableDatabase
             val nombre = etNombre.text.toString().trim()
 
             if (nombre.isNotEmpty()) {
-                // delete() devuelve la cantidad de filas afectadas en la transacción
-                val cantidadAfectada = db.delete("batallones", "nombre=?", arrayOf(nombre))
-                db.close()
+                val db = helper.writableDatabase
+                try {
+                    // Requisito 2: Borrado seguro filtrado por clave primaria con argumentos parametrizados
+                    val cantidadAfectada = db.delete("batallones", "nombre = ?", arrayOf(nombre))
 
-                etNombre.text.clear()
-                etSoldados.text.clear()
+                    etNombre.text.clear()
+                    etSoldados.text.clear()
 
-                if (cantidadAfectada > 0) {
-                    Toast.makeText(this, "Batallón licenciado del ejército", Toast.LENGTH_SHORT).show()
-                    btnConsultar.performClick()
-                } else {
-                    Toast.makeText(this, "No existe tal batallón bajo registro", Toast.LENGTH_SHORT).show()
+                    if (cantidadAfectada > 0) {
+                        Toast.makeText(this, "Batallón '$nombre' licenciado del ejército", Toast.LENGTH_SHORT).show()
+                        btnConsultar.performClick()
+                    } else {
+                        Toast.makeText(this, "No existe el batallón '$nombre' en el censo", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Error al eliminar batallón: ${e.message}", Toast.LENGTH_SHORT).show()
+                } finally {
+                    // Requisito 3: Gestión defensiva de recursos (db.close())
+                    db.close()
                 }
             } else {
-                etNombre.error = "Especifica el batallón a dar de baja"
+                val msjError = "Especifica el nombre del batallón a dar de baja"
+                etNombre.error = msjError
+                Toast.makeText(this, "Error: $msjError", Toast.LENGTH_SHORT).show()
             }
         }
 
-        // 3. OPERACIÓN: CONSULTA COMPLETA (READ)
+        // 3. OPERACIÓN: CONSULTA (rawQuery + ORDER BY soldados DESC + cursor.close() + db.close())
         btnConsultar.setOnClickListener {
-            val db = helper.readableDatabase // Modo lectura eficiente
-            val cursor = db.rawQuery("SELECT nombre, soldados FROM batallones ORDER BY soldados DESC", null)
+            val db = helper.readableDatabase
+            var cursor: android.database.Cursor? = null
+            try {
+                // Requisito 2: Lectura ordenada por efectivos descendente
+                cursor = db.rawQuery("SELECT nombre, soldados FROM batallones ORDER BY soldados DESC", null)
 
-            val sb = StringBuilder()
-            sb.append("📋 REPORTE DE FUERZAS OPERATIVAS:\n")
-            sb.append("=================================\n\n")
+                val sb = StringBuilder()
+                sb.append("📋 REPORTE DE FUERZAS OPERATIVAS (ejercito.db):\n")
+                sb.append("===============================================\n\n")
 
-            // Recorremos el cursor secuencialmente fila por fila
-            if (cursor.moveToFirst()) {
-                do {
-                    val nombre = cursor.getString(0) // Índice de columna 0 (nombre)
-                    val soldados = cursor.getInt(1)  // Índice de columna 1 (soldados)
-                    sb.append("• $nombre -> 👤 Efectivos: $soldados\n")
-                } while (cursor.moveToNext())
-            } else {
-                sb.append("Las tierras están en calma. No hay batallones registrados.")
+                if (cursor.moveToFirst()) {
+                    do {
+                        val nombreBatallon = cursor.getString(cursor.getColumnIndexOrThrow("nombre"))
+                        val efectivos = cursor.getInt(cursor.getColumnIndexOrThrow("soldados"))
+                        sb.append("• $nombreBatallon -> 👤 Efectivos: $efectivos\n")
+                    } while (cursor.moveToNext())
+                } else {
+                    sb.append("Las tierras están en calma. No hay batallones registrados.")
+                }
+
+                tvConsola.text = sb.toString()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Error al consultar censo: ${e.message}", Toast.LENGTH_SHORT).show()
+            } finally {
+                // Requisito 3: Cierre explícito obligatorio de cursor y db
+                cursor?.close()
+                db.close()
             }
-
-            tvConsola.text = sb.toString()
-            cursor.close() // Obligatorio cerrar el cursor de memoria
-            db.close()
         }
     }
 }
