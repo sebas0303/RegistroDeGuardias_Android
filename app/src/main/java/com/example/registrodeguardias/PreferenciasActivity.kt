@@ -56,9 +56,16 @@ class PreferenciasActivity : AppCompatActivity() {
         }
     }
 
+    // 3. Requisito Obligatorio: Carga automatizada dentro del callback onResume()
+    override fun onResume() {
+        super.onResume()
+        restaurarInterfaz()
+    }
+
     /**
      * Persiste los datos tácticos de forma defensiva mediante .apply()
-     * en el archivo XML RegistroGuardia.xml
+     * y limpia la memoria intermedia del EditText únicamente tras confirmar
+     * la transacción asíncrona en disco.
      */
     private fun guardarPreferencia(soldado: String, rango: Int, estado: Boolean) {
         val prefs = getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
@@ -71,6 +78,43 @@ class PreferenciasActivity : AppCompatActivity() {
         // Transacción asíncrona en disco (Evita bloqueos de UI)
         editor.apply()
 
+        // Control defensivo: Limpiar la memoria gráfica intermedia (EditText)
+        // tras procesar .apply()
+        etNombreGuardia.text.clear()
+
         Toast.makeText(this, "Datos guardados en $PREFS_FILE.xml", Toast.LENGTH_SHORT).show()
+
+        // Actualizamos la pantalla restaurando los datos persistidos desde SharedPreferences
+        restaurarInterfaz()
+    }
+
+    /**
+     * Recupera el estado persistido desde RegistroGuardia.xml
+     * y restaura los componentes de la interfaz de usuario.
+     */
+    private fun restaurarInterfaz() {
+        val prefs = getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+
+        val soldado = prefs.getString(KEY_SOLDADO, null)
+        val rango = prefs.getInt(KEY_RANGO, 0)
+        val estado = prefs.getBoolean(KEY_ESTADO, false)
+
+        if (!soldado.isNullOrEmpty()) {
+            etNombreGuardia.setText(soldado)
+            spRangoMilitar.setSelection(rango)
+            swEstadoTurno.isChecked = estado
+
+            val textoRango = when (rango) {
+                0 -> "0 (Recluta)"
+                1 -> "1 (Capitán)"
+                2 -> "2 (Veterano)"
+                else -> "$rango (Desconocido)"
+            }
+            val textoEstado = if (estado) "En Guardia (true)" else "En Reposo (false)"
+
+            tvUltimoRegistro.text = "Efectivo: $soldado | Rango: $textoRango | Estado: $textoEstado"
+        } else {
+            tvUltimoRegistro.text = "Sin registros tácticos en $PREFS_FILE.xml"
+        }
     }
 }
