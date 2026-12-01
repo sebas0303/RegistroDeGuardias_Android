@@ -7,6 +7,7 @@ import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import java.io.File
+import java.io.FileNotFoundException
 
 class AlmacenamientoExternoActivity : AppCompatActivity() {
 
@@ -24,12 +25,12 @@ class AlmacenamientoExternoActivity : AppCompatActivity() {
         btnGuardar = findViewById(R.id.btnEscribirExterno)
         btnLeer = findViewById(R.id.btnLeerExterno)
 
-        // 1. Evento de Escritura en el espacio externo privado de la app
+        // 1. Escritura en Almacenamiento Externo Privado (DIRECTORY_DOCUMENTS)
         btnGuardar.setOnClickListener {
             val nombre = etNombreMapa.text.toString().trim()
             val contenido = etCoordenadas.text.toString()
 
-            // Validación de arquitectura defensiva: Comprobación del Soporte Físico
+            // Requisito 2: Comprobación defensiva del estado del medio externo
             if (!esAlmacenamientoExternoEscribible()) {
                 Toast.makeText(this, "Error: El almacenamiento externo no está montado", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
@@ -37,30 +38,34 @@ class AlmacenamientoExternoActivity : AppCompatActivity() {
 
             if (nombre.isNotEmpty()) {
                 try {
-                    // Accedemos a la carpeta compartida de Documentos asignada a nuestra app
+                    // Requisito 2: Persistir dentro de getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
                     val rutaDirectorio = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
                     val archivoTarget = File(rutaDirectorio, nombre)
 
-                    // Persistimos los datos directamente mediante la extensión de Kotlin
-                    archivoTarget.writeText(contenido)
+                    // Requisito 1: Cierre seguro del flujo mediante .use { ... }
+                    archivoTarget.outputStream().use { flujoSalida ->
+                        flujoSalida.write(contenido.toByteArray())
+                    }
 
-                    Toast.makeText(this, "Mapa guardado en: Android/data/.../Documents/", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Mapa guardado en Android/data/.../files/Documents/", Toast.LENGTH_SHORT).show()
                     etCoordenadas.text.clear()
                 } catch (e: Exception) {
-                    Toast.makeText(this, "Error de hardware al escribir: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Error al escribir en el mapa externo: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             } else {
-                etNombreMapa.error = "Introduce el nombre del plano cartográfico"
+                val msjError = "Introduce el nombre del plano cartográfico"
+                etNombreMapa.error = msjError
+                Toast.makeText(this, "Error: $msjError", Toast.LENGTH_SHORT).show()
             }
         }
 
-        // 2. Evento de Lectura desde el espacio externo privado de la app
+        // 2. Lectura desde Almacenamiento Externo Privado
         btnLeer.setOnClickListener {
             val nombre = etNombreMapa.text.toString().trim()
 
-            // Validación defensiva para lectura en hilos físicos
+            // Requisito 2: Comprobación defensiva del estado del medio externo
             if (!esAlmacenamientoExternoLeible()) {
-                Toast.makeText(this, "Error: Soporte no disponible para lectura", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Error: El almacenamiento externo no está disponible para lectura", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
 
@@ -69,18 +74,28 @@ class AlmacenamientoExternoActivity : AppCompatActivity() {
                     val rutaDirectorio = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
                     val archivoTarget = File(rutaDirectorio, nombre)
 
-                    if (archivoTarget.exists()) {
-                        val textoRecuperado = archivoTarget.readText()
-                        etCoordenadas.setText(textoRecuperado)
-                        Toast.makeText(this, "Mapa cargado correctamente", Toast.LENGTH_SHORT).show()
-                    } else {
-                        etNombreMapa.error = "El plano especificado no existe en este sector"
+                    if (!archivoTarget.exists()) {
+                        throw FileNotFoundException("El archivo $nombre no existe en la carpeta Documents")
                     }
+
+                    // Requisito 1: Cierre seguro mediante .use { ... }
+                    val textoRecuperado = archivoTarget.bufferedReader().use { lector ->
+                        lector.readText()
+                    }
+                    etCoordenadas.setText(textoRecuperado)
+                    Toast.makeText(this, "Mapa cargado correctamente", Toast.LENGTH_SHORT).show()
+                } catch (e: FileNotFoundException) {
+                    // Requisito 3: Captura explícita de FileNotFoundException
+                    val msjError = "El plano especificado no existe en el almacenamiento externo"
+                    etNombreMapa.error = msjError
+                    Toast.makeText(this, "Error: $msjError", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
-                    Toast.makeText(this, "Error al acceder al flujo de lectura: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Error al acceder al mapa: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             } else {
-                etNombreMapa.error = "Especifica qué plano deseas consultar"
+                val msjError = "Especifica qué plano deseas consultar"
+                etNombreMapa.error = msjError
+                Toast.makeText(this, "Error: $msjError", Toast.LENGTH_SHORT).show()
             }
         }
     }
