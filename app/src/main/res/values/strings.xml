@@ -1,4 +1,10 @@
 <resources>
     <string name="app_name">RegistroDeGuardias</string>
     <string name="_2627_iax_prg_mdm">2627 - IAX - Prg. MDM</string>
+
+    <string-array name="rangos_militares">
+        <item>0 - Recluta</item>
+        <item>1 - Capitán</item>
+        <item>2 - Veterano</item>
+    </string-array>
 </resources>

@@ -4,44 +4,95 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:gravity="center"
+    android:gravity="center_horizontal"
     android:padding="24dp"
     android:background="#121214">
 
+    <!-- Encabezado de la Consola de Guardia -->
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="📜 REGISTRO DE PUESTO DE CONTROL"
+        android:text="📜 CONSOLA DEL OFICIAL DE GUARDIA"
         android:textColor="#A29BFE"
         android:textSize="18sp"
         android:textStyle="bold"
-        android:layout_marginBottom="32dp"/>
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="24dp"/>
+
+    <!-- 1. Nombre del Efectivo ("KEY_SOLDADO") -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Nombre del Efectivo:"
+        android:textColor="#B2BEC3"
+        android:textSize="14sp"
+        android:layout_marginBottom="4dp"/>
 
     <EditText
         android:id="@+id/etNombreGuardia"
         android:layout_width="match_parent"
         android:layout_height="48dp"
-        android:hint="Nombre del Centinela"
+        android:hint="Ej: Aragorn"
         android:textColor="#FFFFFF"
         android:textColorHint="#75757A"
         android:backgroundTint="#6C5CE7"
         android:inputType="textPersonName"
         android:layout_marginBottom="16dp"/>
 
+    <!-- 2. Rango Militar ("KEY_RANGO": 0-Recluta, 1-Capitán, 2-Veterano) -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Rango Militar:"
+        android:textColor="#B2BEC3"
+        android:textSize="14sp"
+        android:layout_marginBottom="4dp"/>
+
+    <Spinner
+        android:id="@+id/spRangoMilitar"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:entries="@array/rangos_militares"
+        android:backgroundTint="#A29BFE"
+        android:layout_marginBottom="16dp"/>
+
+    <!-- 3. Estado del Turno ("KEY_ESTADO": true-En Guardia / false-En Reposo) -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Estado del Turno:"
+        android:textColor="#B2BEC3"
+        android:textSize="14sp"
+        android:layout_marginBottom="4dp"/>
+
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/swEstadoTurno"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:text="En Guardia (Activo)"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp"
+        android:layout_marginBottom="24dp"/>
+
+    <!-- Botón de Persistencia -->
     <Button
         android:id="@+id/btnGuardarPref"
-        android:layout_width="240dp"
+        android:layout_width="260dp"
         android:layout_height="54dp"
-        android:text="Registrar en Preferencias"
+        android:text="Guardar en RegistroGuardia"
+        android:textColor="#FFFFFF"
+        android:textStyle="bold"
         android:backgroundTint="#6C5CE7"
-        android:layout_marginBottom="32dp"/>
+        android:layout_marginBottom="24dp"/>
 
+    <!-- Vista de Consola de Estado Restaurado -->
     <TextView
         android:id="@+id/tvUltimoRegistro"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Último centinela guardado: Ninguno"
+        android:text="Último registro cargado: Ninguno"
         android:textColor="#9E9E9E"
-        android:textSize="14sp"/>
+        android:textSize="14sp"
+        android:gravity="center"/>
 
 </LinearLayout>
