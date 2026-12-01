@@ -4,13 +4,27 @@ import android.content.Context
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
 
 class PreferenciasActivity : AppCompatActivity() {
 
-    private lateinit var etNombre: EditText
+    companion object {
+        // Identificador del archivo físico XML privado (RegistroGuardia.xml)
+        private const val PREFS_FILE = "RegistroGuardia"
+
+        // Claves técnicas obligatorias del diccionario
+        private const val KEY_SOLDADO = "KEY_SOLDADO"
+        private const val KEY_RANGO = "KEY_RANGO"
+        private const val KEY_ESTADO = "KEY_ESTADO"
+    }
+
+    private lateinit var etNombreGuardia: EditText
+    private lateinit var spRangoMilitar: Spinner
+    private lateinit var swEstadoTurno: SwitchCompat
     private lateinit var btnGuardar: Button
     private lateinit var tvUltimoRegistro: TextView
 
@@ -18,41 +32,45 @@ class PreferenciasActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_preferencias)
 
-        etNombre = findViewById(R.id.etNombreGuardia)
+        // 1. Vinculación gráfica de componentes
+        etNombreGuardia = findViewById(R.id.etNombreGuardia)
+        spRangoMilitar = findViewById(R.id.spRangoMilitar)
+        swEstadoTurno = findViewById(R.id.swEstadoTurno)
         btnGuardar = findViewById(R.id.btnGuardarPref)
         tvUltimoRegistro = findViewById(R.id.tvUltimoRegistro)
 
-        // Al pulsar el botón, guardamos de forma persistente el texto introducido
+        // 2. Listener de Guardado Defensivo
         btnGuardar.setOnClickListener {
-            val nombreCentinela = etNombre.text.toString().trim()
+            val soldado = etNombreGuardia.text.toString().trim()
+            val rango = spRangoMilitar.selectedItemPosition
+            val estado = swEstadoTurno.isChecked
 
-            if (nombreCentinela.isNotEmpty()) {
-                guardarPreferencia(nombreCentinela)
-                actualizarPantalla()
-                Toast.makeText(this, "Datos guardados en SharedPreferences", Toast.LENGTH_SHORT).show()
+            // Validación defensiva: Nombre no libre/vacío
+            if (soldado.isNotEmpty()) {
+                guardarPreferencia(soldado, rango, estado)
             } else {
-                etNombre.error = "El nombre no puede estar vacío"
+                val msjError = "Especifica el nombre del efectivo"
+                etNombreGuardia.error = msjError
+                Toast.makeText(this, "Error: $msjError", Toast.LENGTH_SHORT).show()
             }
         }
     }
 
-    // Leemos el valor guardado cada vez que la pantalla vuelve a estar visible
-    override fun onResume() {
-        super.onResume()
-        actualizarPantalla()
-    }
-
-    private fun guardarPreferencia(nombre: String) {
-        val prefs = getSharedPreferences("RegistroTierraMedia", Context.MODE_PRIVATE)
+    /**
+     * Persiste los datos tácticos de forma defensiva mediante .apply()
+     * en el archivo XML RegistroGuardia.xml
+     */
+    private fun guardarPreferencia(soldado: String, rango: Int, estado: Boolean) {
+        val prefs = getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
         val editor = prefs.edit()
-        editor.putString("clave_centinela", nombre)
-        editor.apply() // Guarda de forma asíncrona evitando congelamientos de UI
-    }
+        
+        editor.putString(KEY_SOLDADO, soldado)
+        editor.putInt(KEY_RANGO, rango)
+        editor.putBoolean(KEY_ESTADO, estado)
+        
+        // Transacción asíncrona en disco (Evita bloqueos de UI)
+        editor.apply()
 
-    private fun actualizarPantalla() {
-        val prefs = getSharedPreferences("RegistroTierraMedia", Context.MODE_PRIVATE)
-        // Recuperamos el string; si no existe, devolverá el string por defecto ("Ninguno")
-        val centinelaGuardado = prefs.getString("clave_centinela", "Ninguno")
-        tvUltimoRegistro.text = "Último centinela guardado: $centinelaGuardado"
+        Toast.makeText(this, "Datos guardados en $PREFS_FILE.xml", Toast.LENGTH_SHORT).show()
     }
 }
