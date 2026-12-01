@@ -1,6 +1,5 @@
 package com.example.registrodeguardias
 
-import android.content.Context
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
@@ -19,53 +18,59 @@ class FicherosActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_ficheros)
 
-        // 1. Vinculamos componentes gráficos de la memoria privada
+        // 1. Vinculación de componentes gráficos de almacenamiento interno
         etNombreArchivo = findViewById(R.id.etNombreArchivo)
         etContenido = findViewById(R.id.etContenidoFichero)
         btnEscribir = findViewById(R.id.btnEscribirFichero)
         btnLeer = findViewById(R.id.btnLeerFichero)
 
-        // 2. Operación de ESCRITURA en almacenamiento específico de la app
+        // 2. Operación de ESCRITURA en almacenamiento interno privado
         btnEscribir.setOnClickListener {
             val nombre = etNombreArchivo.text.toString().trim()
             val texto = etContenido.text.toString()
 
             if (nombre.isNotEmpty()) {
                 try {
-                    // MODE_PRIVATE garantiza aislamiento absoluto frente a otras apps
-                    openFileOutput(nombre, Context.MODE_PRIVATE).use { flujoSalida ->
+                    // Requisito 1: MODE_PRIVATE y función de extensión .use { ... } para cierre seguro del buffer
+                    openFileOutput(nombre, MODE_PRIVATE).use { flujoSalida ->
                         flujoSalida.write(texto.toByteArray())
                     }
-                    Toast.makeText(this, "Pergamino sellado con éxito en files/", Toast.LENGTH_SHORT).show()
-                    etContenido.text.clear() // Limpiamos la consola tras guardar
+                    Toast.makeText(this, "Pergamino guardado en el almacenamiento interno (files/)", Toast.LENGTH_SHORT).show()
+                    etContenido.text.clear() // Limpieza de la memoria gráfica intermedia
                 } catch (e: Exception) {
-                    Toast.makeText(this, "Error al escribir en el disco: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Error al escribir el pergamino: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             } else {
-                etNombreArchivo.error = "Especifica un nombre para el pergamino"
+                val msjError = "Especifica un nombre para el pergamino (ej: cronica.txt)"
+                etNombreArchivo.error = msjError
+                Toast.makeText(this, "Error: $msjError", Toast.LENGTH_SHORT).show()
             }
         }
 
-        // 3. Operación de LECTURA desde almacenamiento específico de la app
+        // 3. Operación de LECTURA desde almacenamiento interno privado
         btnLeer.setOnClickListener {
             val nombre = etNombreArchivo.text.toString().trim()
 
             if (nombre.isNotEmpty()) {
                 try {
-                    // Abrimos el flujo de lectura y lo transformamos a texto plano de vuelta
+                    // Requisito 1: Cierre seguro del buffer mediante .use { ... }
                     val textoLeido = openFileInput(nombre).bufferedReader().use { lector ->
                         lector.readText()
                     }
                     etContenido.setText(textoLeido)
-                    Toast.makeText(this, "Pergamino leído correctamente", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Pergamino leído correctamente de la memoria interna", Toast.LENGTH_SHORT).show()
                 } catch (e: FileNotFoundException) {
-                    etNombreArchivo.error = "El archivo especificado no existe en la ciudadela"
-                    Toast.makeText(this, "Fichero no encontrado", Toast.LENGTH_SHORT).show()
+                    // Requisito 3: Captura explícita de FileNotFoundException
+                    val msjError = "El pergamino especificado no existe en la ciudadela"
+                    etNombreArchivo.error = msjError
+                    Toast.makeText(this, "Error: $msjError", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
-                    Toast.makeText(this, "Error de E/S: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Error de E/S al leer: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             } else {
-                etNombreArchivo.error = "Introduce el nombre del pergamino a leer"
+                val msjError = "Introduce el nombre del pergamino a consultar"
+                etNombreArchivo.error = msjError
+                Toast.makeText(this, "Error: $msjError", Toast.LENGTH_SHORT).show()
             }
         }
     }
